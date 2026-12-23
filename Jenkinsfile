@@ -30,15 +30,30 @@ pipeline {
     stages {
 
         stage('1. Environment Check') {
-            steps {
-                sh '''
-                    echo "Checking Jenkins environment..."
-                    hostname
-                    whoami
-                    git --version
-                '''
-            }
+        steps {
+            sh '''
+                echo "===== Jenkins Environment Details ====="
+    
+                echo "Hostname:"
+                hostname
+    
+                echo "Operating System:"
+                cat /etc/os-release
+    
+                echo "Kernel Information:"
+                uname -a
+    
+                echo "Current User:"
+                whoami
+    
+                echo "Git Version:"
+                git --version
+    
+                echo "Working Directory:"
+                pwd
+            '''
         }
+    }
 
         stage('2. Clone Repository') {
             steps {
