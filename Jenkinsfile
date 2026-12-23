@@ -8,18 +8,20 @@ pipeline {
     }
 
     stages {
-        stage('Environment Check') {
+
+        stage('1. Environment Check') {
             steps {
                 sh '''
-                    echo "Checking Jenkins environment"
+                    echo "Checking Jenkins environment..."
                     hostname
                     whoami
+                    pwd
                     git --version
                 '''
             }
         }
 
-        stage('Clone Public Repository') {
+        stage('2. Clone Public Repository') {
             steps {
                 dir('Hello-World') {
                     git branch: 'master',
@@ -28,22 +30,28 @@ pipeline {
             }
         }
 
-        stage('Verify Repository') {
+        stage('3. Verify Repository') {
             steps {
                 dir('Hello-World') {
                     sh '''
-                        echo "Checking repository"
+                        echo "Checking repository..."
                         pwd
                         ls -la
+
+                        echo "Latest commit:"
                         git log -1 --oneline
+
+                        echo "Git status:"
                         git status
+
+                        echo "Checking README..."
                         test -f README
                     '''
                 }
             }
         }
 
-        stage('Generate Report') {
+        stage('4. Generate Report') {
             steps {
                 dir('Hello-World') {
                     sh '''
@@ -51,48 +59,6 @@ pipeline {
 
                         {
                             echo "Jenkins Practice Report"
+                            echo "======================="
                             echo "Job: $JOB_NAME"
-                            echo "Build: $BUILD_NUMBER"
-                            echo "Commit: $(git rev-parse HEAD)"
-                            echo "Date: $(date)"
-                        } > reports/report.txt
-
-                        cat reports/report.txt
-                    '''
-                }
-            }
-        }
-
-        stage('Archive Report') {
-            steps {
-                archiveArtifacts artifacts: 'Hello-World/reports/report.txt',
-                                 fingerprint: true
-            }
-        }
-    }
-
-        stage('System Information') {
-        steps {
-            sh '''
-                echo "Operating System:"
-                uname -a
-    
-                echo "Disk Space:"
-                df -h
-                
-                echo "Memory:"
-                free -h
-            '''
-        }
-    }
-
-    post {
-        success {
-            echo 'Pipeline completed successfully!'
-        }
-
-        failure {
-            echo 'Pipeline failed. Check Console Output.'
-        }
-    }
-}
+                            echo "Build: $BUILD_NUMBER
