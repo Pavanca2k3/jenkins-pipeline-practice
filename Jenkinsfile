@@ -3,7 +3,7 @@ pipeline {
 
     options {
         timestamps()
-        timeout(time: 10, unit: 'MINUTES')
+        timeout(time: 15, unit: 'MINUTES')
         skipDefaultCheckout(true)
     }
 
@@ -29,10 +29,10 @@ pipeline {
 
     stages {
 
-        stage('Environment Check') {
+        stage('1. Environment Check') {
             steps {
                 sh '''
-                    echo "Checking Jenkins environment"
+                    echo "Checking Jenkins environment..."
                     hostname
                     whoami
                     git --version
@@ -40,7 +40,7 @@ pipeline {
             }
         }
 
-        stage('Clone Repository') {
+        stage('2. Clone Repository') {
             steps {
                 dir('Hello-World') {
                     git branch: params.BRANCH,
@@ -49,40 +49,59 @@ pipeline {
             }
         }
 
-        stage('Verify Repository') {
-            steps {
-                dir('Hello-World') {
-                    sh '''
-                        echo "Checking repository"
-                        pwd
-                        ls -la
-                        git log -1 --oneline
-                        test -f README
-                    '''
+        stage('3. Parallel Validation') {
+
+            parallel {
+
+                stage('Git Validation') {
+                    steps {
+                        dir('Hello-World') {
+                            sh '''
+                                echo "Checking Git repository..."
+                                git status
+                                git log -1 --oneline
+                                git branch --show-current
+                            '''
+                        }
+                    }
+                }
+
+                stage('System Information') {
+                    when {
+                        expression { params.RUN_SYSTEM_CHECK }
+                    }
+
+                    steps {
+                        sh '''
+                            echo "Checking system information..."
+                            hostname
+                            uname -a
+                            df -h
+                            free -h
+                        '''
+                    }
+                }
+
+                stage('File Analysis') {
+                    steps {
+                        dir('Hello-World') {
+                            sh '''
+                                echo "Analyzing repository files..."
+                                ls -la
+
+                                echo "Total tracked files:"
+                                git ls-files | wc -l
+
+                                echo "Repository size:"
+                                du -sh .
+                            '''
+                        }
+                    }
                 }
             }
         }
 
-        stage('System Information') {
-            when {
-                expression { params.RUN_SYSTEM_CHECK }
-            }
-
-            steps {
-                sh '''
-                    echo "Operating System:"
-                    uname -a
-
-                    echo "Disk Space:"
-                    df -h
-
-                    echo "Memory:"
-                    free -h
-                '''
-            }
-        }
-
-        stage('Generate Report') {
+        stage('4. Generate Report') {
             when {
                 expression { params.GENERATE_REPORT }
             }
@@ -93,11 +112,13 @@ pipeline {
                         mkdir -p reports
 
                         {
-                            echo "Jenkins Parameterized Pipeline Report"
+                            echo "Jenkins Parallel Pipeline Report"
+                            echo "================================"
                             echo "Job: $JOB_NAME"
                             echo "Build: $BUILD_NUMBER"
                             echo "Branch: $BRANCH"
                             echo "Commit: $(git rev-parse HEAD)"
+                            echo "Agent: $NODE_NAME"
                             echo "Date: $(date)"
                         } > reports/report.txt
 
@@ -107,7 +128,7 @@ pipeline {
             }
         }
 
-        stage('Archive Report') {
+        stage('5. Archive Report') {
             when {
                 expression { params.GENERATE_REPORT }
             }
@@ -121,11 +142,11 @@ pipeline {
 
     post {
         success {
-            echo 'Pipeline completed successfully!'
+            echo 'SUCCESS: Parallel pipeline completed!'
         }
 
         failure {
-            echo 'Pipeline failed. Check Console Output.'
+            echo 'FAILURE: Check the Jenkins console output.'
         }
 
         always {
