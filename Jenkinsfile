@@ -71,6 +71,21 @@ pipeline {
         }
     }
 
+        stage('System Information') {
+        steps {
+            sh '''
+                echo "Operating System:"
+                uname -a
+    
+                echo "Disk Space:"
+                df -h
+                
+                echo "Memory:"
+                free -h
+            '''
+        }
+    }
+
     post {
         success {
             echo 'Pipeline completed successfully!'
