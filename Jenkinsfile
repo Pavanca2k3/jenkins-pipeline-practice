@@ -138,8 +138,28 @@ pipeline {
                                  fingerprint: true
             }
         }
-    }
+        stage('6. Trigger Test Runner') {
+    steps {
+        script {
+            echo 'Triggering secondary Jenkins job...'
 
+            def downstreamBuild = build(
+                job: 'CATEYE-Test-Runner',
+                parameters: [
+                    string(name: 'TEST_NAME', value: 'BootROM_Sanity'),
+                    booleanParam(name: 'RUN_TESTS', value: true)
+                ],
+                wait: true,
+                propagate: true
+            )
+
+            echo "Secondary job result: ${downstreamBuild.result}"
+            echo "Secondary build number: ${downstreamBuild.number}"
+        }
+    }
+}
+        
+    }
     post {
         success {
             echo 'SUCCESS: Parallel pipeline completed!'
