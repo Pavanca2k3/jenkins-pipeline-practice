@@ -7,7 +7,28 @@ pipeline {
         skipDefaultCheckout(true)
     }
 
+    parameters {
+        string(
+            name: 'BRANCH',
+            defaultValue: 'master',
+            description: 'Git branch to clone'
+        )
+
+        booleanParam(
+            name: 'RUN_SYSTEM_CHECK',
+            defaultValue: true,
+            description: 'Run system information checks'
+        )
+
+        booleanParam(
+            name: 'GENERATE_REPORT',
+            defaultValue: true,
+            description: 'Generate validation report'
+        )
+    }
+
     stages {
+
         stage('Environment Check') {
             steps {
                 sh '''
@@ -19,10 +40,10 @@ pipeline {
             }
         }
 
-        stage('Clone Public Repository') {
+        stage('Clone Repository') {
             steps {
                 dir('Hello-World') {
-                    git branch: 'master',
+                    git branch: params.BRANCH,
                         url: 'https://github.com/octocat/Hello-World.git'
                 }
             }
@@ -36,41 +57,17 @@ pipeline {
                         pwd
                         ls -la
                         git log -1 --oneline
-                        git status
                         test -f README
                     '''
                 }
             }
         }
 
-        stage('Generate Report') {
-            steps {
-                dir('Hello-World') {
-                    sh '''
-                        mkdir -p reports
-
-                        {
-                            echo "Jenkins Practice Report"
-                            echo "Job: $JOB_NAME"
-                            echo "Build: $BUILD_NUMBER"
-                            echo "Commit: $(git rev-parse HEAD)"
-                            echo "Date: $(date)"
-                        } > reports/report.txt
-
-                        cat reports/report.txt
-                    '''
-                }
-            }
-        }
-
-        stage('Archive Report') {
-            steps {
-                archiveArtifacts artifacts: 'Hello-World/reports/report.txt',
-                                 fingerprint: true
-            }
-        }
-
         stage('System Information') {
+            when {
+                expression { params.RUN_SYSTEM_CHECK }
+            }
+
             steps {
                 sh '''
                     echo "Operating System:"
@@ -82,6 +79,42 @@ pipeline {
                     echo "Memory:"
                     free -h
                 '''
+            }
+        }
+
+        stage('Generate Report') {
+            when {
+                expression { params.GENERATE_REPORT }
+            }
+
+            steps {
+                dir('Hello-World') {
+                    sh '''
+                        mkdir -p reports
+
+                        {
+                            echo "Jenkins Parameterized Pipeline Report"
+                            echo "Job: $JOB_NAME"
+                            echo "Build: $BUILD_NUMBER"
+                            echo "Branch: $BRANCH"
+                            echo "Commit: $(git rev-parse HEAD)"
+                            echo "Date: $(date)"
+                        } > reports/report.txt
+
+                        cat reports/report.txt
+                    '''
+                }
+            }
+        }
+
+        stage('Archive Report') {
+            when {
+                expression { params.GENERATE_REPORT }
+            }
+
+            steps {
+                archiveArtifacts artifacts: 'Hello-World/reports/report.txt',
+                                 fingerprint: true
             }
         }
     }
