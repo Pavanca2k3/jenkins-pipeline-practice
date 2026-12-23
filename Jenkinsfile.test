@@ -1,0 +1,95 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        timeout(time: 5, unit: 'MINUTES')
+        skipDefaultCheckout(true)
+    }
+
+    parameters {
+        string(
+            name: 'TEST_NAME',
+            defaultValue: 'Sanity',
+            description: 'Name of the test suite'
+        )
+
+        booleanParam(
+            name: 'RUN_TESTS',
+            defaultValue: true,
+            description: 'Execute sample tests'
+        )
+    }
+
+    stages {
+        stage('Receive Parameters') {
+            steps {
+                echo "Test suite: ${params.TEST_NAME}"
+                echo "Run tests: ${params.RUN_TESTS}"
+                echo "Triggered build: ${env.BUILD_NUMBER}"
+            }
+        }
+
+        stage('Execute Tests') {
+            when {
+                expression { params.RUN_TESTS }
+            }
+
+            steps {
+                sh '''
+                    echo "Starting sample unit tests..."
+
+                    echo "Test 1: Repository validation"
+                    sleep 2
+                    echo "PASS"
+
+                    echo "Test 2: Environment validation"
+                    sleep 2
+                    echo "PASS"
+
+                    echo "Test 3: Configuration validation"
+                    sleep 2
+                    echo "PASS"
+
+                    echo "All sample tests completed."
+                '''
+            }
+        }
+
+        stage('Generate Test Report') {
+            steps {
+                sh '''
+                    mkdir -p test-reports
+
+                    {
+                        echo "Jenkins Test Runner Report"
+                        echo "=========================="
+                        echo "Job: $JOB_NAME"
+                        echo "Build: $BUILD_NUMBER"
+                        echo "Test Suite: $TEST_NAME"
+                        echo "Date: $(date)"
+                    } > test-reports/test-result.txt
+
+                    cat test-reports/test-result.txt
+                '''
+            }
+        }
+
+        stage('Archive Test Report') {
+            steps {
+                archiveArtifacts artifacts: 'test-reports/*.txt',
+                                 fingerprint: true
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Secondary Jenkins job completed successfully!'
+        }
+
+        failure {
+            echo 'Secondary Jenkins job failed.'
+        }
+    }
+}
